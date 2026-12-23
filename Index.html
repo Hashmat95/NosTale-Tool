@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>NosTale 3D-Ring + GLB + Map + Multi-Select v13</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0e14;
+      color: #eef1f7;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      padding: 10px 14px;
+      background: #141923;
+      border-bottom: 1px solid #242c3d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 11px;
+      background: #20293b;
+      color: #93c5fd;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    #slotBar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 6px 8px;
+      background: #10151f;
+      border-bottom: 1px solid #242c3d;
+    }
+    .slot {
+      background: #171e2c;
+      border: 1px solid #263147;
+      border-radius: 7px;
+      padding: 5px 4px;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .slot.loaded { color: #d1fae5; border-color: #10b981; background: #0c2620; font-weight: 600; }
+    .slot.active { color: #fff; border-color: #3b82f6; background: #1d4ed8; }
+
+    #viewer {
+      flex: 1.05;
+      position: relative;
+      background: radial-gradient(circle at center, #162033 0%, #090c12 100%);
+      overflow: hidden;
+      min-height: 230px;
+      touch-action: none;
+    }
+    #threeWrap, #textWrap, #hexWrap { width: 100%; height: 100%; display: none; }
+    #threeWrap { display: block; }
+    #textWrap, #hexWrap {
+      overflow: auto; padding: 52px 10px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+      background: #090b10;
+    }
+    #textWrap { color: #86efac; }
+    #hexWrap { color: #a5b4fc; white-space: pre; }
+    #status {
+      position: absolute; top: 8px; left: 8px; right: 8px;
+      background: rgba(11, 14, 20, 0.85); border: 1px solid #262f42;
+      padding: 6px 10px; border-radius: 8px; font-size: 10.5px; color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap; z-index: 10; pointer-events: none;
+    }
+    #animOverlay {
+      position: absolute; bottom: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(11, 14, 20, 0.78); border: 1px solid #262f42;
+      padding: 5px 8px; border-radius: 8px; z-index: 10; gap: 8px;
+    }
+    #frameDots {
+      display: flex; gap: 4px; overflow-x: auto; align-items: center;
+    }
+    .dot {
+      padding: 2px 6px; border-radius: 5px; font-size: 10px;
+      background: #1e293b; color: #94a3b8; cursor: pointer; font-weight: 600;
+    }
+    .dot.active { background: #3b82f6; color: #fff; }
+    #speedLabel { font-size: 10px; color: #cbd5e1; white-space: nowrap; }
+
+    #toolBar {
+      display: flex; gap: 5px; padding: 6px 8px;
+      background: #141923; border-top: 1px solid #242c3d;
+      overflow-x: auto; align-items: center;
+    }
+    .pill-btn {
+      background: #20293b; color: #dbeafe; border: 1px solid #334155;
+      border-radius: 6px; padding: 5px 8px; font-size: 11px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .pill-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    .pill-btn.green { background: #059669; border-color: #10b981; color: #fff; }
+    .pill-btn.purple { background: #7c3aed; border-color: #a78bfa; color: #fff; }
+    .pill-btn.amber { background: #d97706; border-color: #f59e0b; color: #fff; }
+    .pill-btn.red { background: #b91c1c; border-color: #ef4444; color: #fff; }
+    .pill-btn:disabled { background: #1a2130; color: #64748b; border-color: #242c3d; }
+
+    #galleryWrap {
+      flex: 0.95; display: flex; flex-direction: column;
+      background: #10141d; border-top: 1px solid #242c3d; overflow: hidden;
+    }
+    .search-bar {
+      padding: 6px 8px; display: flex; gap: 6px;
+      background: #141923; border-bottom: 1px solid #2d364d; align-items: center;
+    }
+    .search-bar input {
+      flex: 1; background: #0b0e14; border: 1px solid #2d364d;
+      color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12.5px;
+    }
+    #grid {
+      flex: 1; overflow-y: auto; padding: 8px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      align-content: start;
+    }
+    .card {
+      background: #161d2b; border: 1px solid #253046; border-radius: 8px;
+      padding: 4px; display: flex; flex-direction: column; align-items: center;
+      cursor: pointer; min-height: 78px; justify-content: space-between;
+    }
+    .card.active { border-color: #10b981; background: #0f2a24; box-shadow: 0 0 0 1px #10b981; }
+    .card canvas {
+      width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated;
+    }
+    .card .meta {
+      font-size: 9.5px; color: #94a3b8; text-align: center;
+      margin-top: 2px; line-height: 1.15;
+    }
+    .card .noprev {
+      width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: #475569; background: #0f141e; border-radius: 4px;
+    }
+
+    .controls {
+      padding: 9px 6px 15px; background: #141923; border-top: 1px solid #242c3d;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+    }
+    .btn {
+      padding: 11px 2px; border-radius: 9px; font-weight: 600;
+      font-size: 10.5px; text-align: center; border: none; cursor: pointer; color: #fff;
+      white-space: nowrap;
+    }
+    .btn-green { background: #059669; }
+    .btn-blue { background: #2563eb; }
+    .btn-purple { background: #7c3aed; }
+    .btn-pink { background: #db2777; }
+    .btn-amber { background: #d97706; }
+    button:disabled { background: #242c3d !important; color: #7c879e !important; cursor: not-allowed; }
+    input[type="file"] { position: fixed; top: -100px; left: -100px; opacity: 0; width: 1px; height: 1px; }
+  </style>
+</head>
+<body>
+  <header>
+    <span>NosTale 3D-Ring + GLB + Map v13</span>
+    <span class="badge" id="fileBadge">0 / 8 geladen</span>
+  </header>
+
+  <div id="slotBar">
+    <div class="slot" data-key="nsmpdata00.nos">NSmp00<br/>Monster</div>
+    <div class="slot" data-key="nsipdata.nos">NSip<br/>Items/Char</div>
+    <div class="slot" data-key="nstcdata.nos">NStc<br/>2D-Map</div>
+    <div class="slot" data-key="nstudata.nos">NStu<br/>3D-Terrain</div>
+    <div class="slot" data-key="nstgdata00.nos">NStg00<br/>Texturen</div>
+    <div class="slot" data-key="nstpdata00.nos">NStp00<br/>Props</div>
+    <div class="slot" data-key="nsclidata_de.nos">NScli<br/>Listen</div>
+    <div class="slot" data-key="nslangdata_de.nos">NSlang<br/>Texte</div>
+  </div>
+
+  <div id="viewer">
+    <div id="status">Lade alle .NOS-Dateien auf einmal über „📁 Ordner“ oder „📂 Dateien“ (Mehrfachauswahl aktiv!).</div>
+    <div id="threeWrap"></div>
+    <div id="textWrap"></div>
+    <div id="hexWrap"></div>
+    <div id="animOverlay" style="display:none;">
+      <div id="frameDots"></div>
+      <span id="speedLabel">FPS: 6</span>
+    </div>
+  </div>
+
+  <div id="toolBar">
+    <button type="button" class="pill-btn purple active" id="ringBtn">🧩 3D-Ring</button>
+    <button type="button" class="pill-btn green" id="playBtn" disabled>⏸️ Pause</button>
+    <button type="button" class="pill-btn" id="speedDownBtn">− Tempo</button>
+    <button type="button" class="pill-btn" id="speedUpBtn">+ Tempo</button>
+    <button type="button" class="pill-btn" id="billboardBtn">🎯 Billboard</button>
+    <button type="button" class="pill-btn active" id="autoRotBtn">🔄 Drehen</button>
+    <button type="button" class="pill-btn" id="placeModeBtn">➕ Platzieren</button>
+    <button type="button" class="pill-btn amber" id="demoMapBtn">✨ Demo-Map</button>
+    <button type="button" class="pill-btn red" id="clearMapBtn" style="display:none;">🗑️ Map leeren</button>
+    <button type="button" class="pill-btn" id="modeTextBtn">📝 Text</button>
+    <button type="button" class="pill-btn" id="modeHexBtn">🔢 HEX</button>
+  </div>
+
+  <div id="galleryWrap">
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="ID suchen (z. B. 192, 324...)" disabled />
+      <button type="button" class="pill-btn green" id="loadAllBtn" disabled>⚡ Alle laden</button>
+      <span class="badge" id="countBadge">0</span>
+    </div>
+    <div id="grid">
+      <div style="grid-column:1/-1;padding:20px;text-align:center;color:#7c879e;font-size:13px;">
+        Tippe unten auf „📁 Ordner“ (ganzer Ordner auf einmal) oder „📂 Dateien“ (alle Dateien markieren). Bereits geladene Dateien bleiben erhalten, wenn du weitere dazufügst!
+      </div>
+    </div>
+  </div>
+
+  <!-- Mehrfachauswahl ohne accept-Filter, damit Android/Chrome alle .NOS-Dateien gleichzeitig auswählen lässt -->
+  <input type="file" id="folderInput" webkitdirectory directory multiple />
+  <input type="file" id="fileInput" multiple="multiple" />
+
+  <div class="controls">
+    <button type="button" class="btn btn-green" id="pickFolderBtn">📁 Ordner</button>
+    <button type="button" class="btn btn-blue" id="pickBtn">📂 Dateien</button>
+    <button type="button" class="btn btn-purple" id="pngBtn" disabled>🖼️ .PNG</button>
+    <button type="button" class="btn btn-pink" id="glbBtn" disabled>🧊 .GLB</button>
+    <button type="button" class="btn btn-amber" id="binBtn" disabled>📦 .BIN</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    const statusEl = document.getElementById('status');
+    const animOverlay = document.getElementById('animOverlay');
+    const frameDots = document.getElementById('frameDots');
+    const speedLabel = document.getElementById('speedLabel');
+    const fileBadge = document.getElementById('fileBadge');
+    const countBadge = document.getElementById('countBadge');
+    const searchInput = document.getElementById('searchInput');
+    const loadAllBtn = document.getElementById('loadAllBtn');
+    const gridEl = document.getElementById('grid');
+    const folderInput = document.getElementById('folderInput');
+    const fileInput = document.getElementById('fileInput');
+    const pickFolderBtn = document.getElementById('pickFolderBtn');
+    const pickBtn = document.getElementById('pickBtn');
+    const pngBtn = document.getElementById('pngBtn');
+    const glbBtn = document.getElementById('glbBtn');
+    const binBtn = document.getElementById('binBtn');
+
+    const threeWrap = document.getElementById('threeWrap');
+    const textWrap = document.getElementById('textWrap');
+    const hexWrap = document.getElementById('hexWrap');
+
+    const ringBtn = document.getElementById('ringBtn');
+    const playBtn = document.getElementById('playBtn');
+    const speedDownBtn = document.getElementById('speedDownBtn');
+    const speedUpBtn = document.getElementById('speedUpBtn');
+    const billboardBtn = document.getElementById('billboardBtn');
+    const autoRotBtn = document.getElementById('autoRotBtn');
+    const placeModeBtn = document.getElementById('placeModeBtn');
+    const demoMapBtn = document.getElementById('demoMapBtn');
+    const clearMapBtn = document.getElementById('clearMapBtn');
+    const modeTextBtn = document.getElementById('modeTextBtn');
+    const modeHexBtn = document.getElementById('modeHexBtn');
+
+    const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+
+    const loadedMap = new Map();
+    let activeArchive = null;
+    let filteredIds = [];
+    let renderedCount = 0;
+    let renderToken = 0;
+    let isLoadingBatch = false;
+
+    let selectedId = null;
+    let viewMode = 'auto';
+    let isRingMode = true;
+    let isBillboard = false;
+    let autoRotate = true;
+    let isPlaceMode = false;
+    let isMapActive = false;
+    let lastUnpacked = null;
+    let lastCanvas = null;
+
+    let isPlaying = false;
+    let seqFrames = [];
+    let seqIndex = 0;
+    let animTimer = null;
+    let fps = 6;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44, threeWrap.clientWidth / Math.max(1, threeWrap.clientHeight), 0.1, 500);
+    camera.position.set(0, 3.2, 7.6);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(threeWrap.clientWidth, threeWrap.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    threeWrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.1, 0);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 2.9, 0.18, 48),
+      new THREE.MeshBasicMaterial({ color: 0x162238, transparent: true, opacity: 0.9 })
+    );
+    pedestal.position.y = -0.09;
+    scene.add(pedestal);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.5, 2.66, 48),
+      new THREE.MeshBasicMaterial({ color: 0x7c3aed, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.01;
+    scene.add(ring);
+
+    const gridHelper = new THREE.GridHelper(12, 12, 0x3b82f6, 0x1e293b);
+    gridHelper.position.y = -0.18;
+    scene.add(gridHelper);
+
+    let activeGroup = new THREE.Group();
+    scene.add(activeGroup);
+
+    const mapGroup = new THREE.Group();
+    mapGroup.name = 'NosTale_Demo_Map';
+    mapGroup.visible = false;
+    scene.add(mapGroup);
+    let terrainMesh = null;
+    const placedObjects = [];
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function buildOrResetDemoMap() {
+      while (mapGroup.children.length > 0) mapGroup.remove(mapGroup.children.pop());
+      placedObjects.length = 0;
+
+      const geo = new THREE.PlaneGeometry(24, 24, 16, 16);
+      geo.rotateX(-Math.PI / 2);
+      terrainMesh = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({ color: 0x2f6f3e, roughness: 0.9 })
+      );
+      terrainMesh.name = 'Terrain';
+      mapGroup.add(terrainMesh);
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+      [[-7, -6], [7, -5], [-8, 5], [8, 6], [0, -8]].forEach(([x, z], i) => {
+        const tree = new THREE.Group();
+        tree.name = `Tree_${i + 1}`;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.5, 8), trunkMat);
+        trunk.position.y = 0.75;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 8), leafMat);
+        crown.position.y = 2.3;
+        tree.add(trunk, crown);
+        tree.position.set(x, 0, z);
+        mapGroup.add(tree);
+        placedObjects.push(tree);
+      });
+      [[-3, -2], [4, 2], [-2, 4]].forEach(([x, z], i) => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65), rockMat);
+        rock.name = `Rock_${i + 1}`;
+        rock.position.set(x, 0.35, z);
+        mapGroup.add(rock);
+        placedObjects.push(rock);
+      });
+
+      isMapActive = true;
+      mapGroup.visible = true;
+      pedestal.visible = false;
+      ring.visible = false;
+      activeGroup.visible = false;
+      clearMapBtn.style.display = 'inline-block';
+      glbBtn.disabled = false;
+      autoRotate = false;
+      autoRotBtn.classList.remove('active');
+      camera.position.set(0, 14, 18);
+      controls.target.set(0, 0, 0);
+      controls.update();
+      showPane('3d');
+      statusEl.textContent = '✨ Demo-Map aktiv! Tippe auf „➕ Platzieren“ + ein Monster, um es auf die Map zu setzen, oder direkt auf „🧊 .GLB“.';
+    }
+
+    function exitMapView() {
+      isMapActive = false;
+      isPlaceMode = false;
+      placeModeBtn.classList.remove('active');
+      controls.enabled = true;
+      mapGroup.visible = false;
+      pedestal.visible = true;
+      ring.visible = true;
+      activeGroup.visible = true;
+      clearMapBtn.style.display = 'none';
+      glbBtn.disabled = seqFrames.length === 0;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!isPlaceMode || !isMapActive || !terrainMesh) return;
+      if (!lastCanvas) {
+        statusEl.textContent = '⚠️ Bitte erst unten ein Monster antippen!';
+        return;
+      }
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(terrainMesh);
+      if (hits.length > 0) {
+        const p = hits[0].point;
+        const { obj, h } = makeMeshFromCanvas(lastCanvas, 0.045, true);
+        obj.position.set(p.x, h / 2, p.z);
+        obj.name = `Monster_${selectedId}_${placedObjects.length + 1}`;
+        mapGroup.add(obj);
+        placedObjects.push(obj);
+        statusEl.textContent = `✅ Monster #${selectedId} platziert (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`;
+      }
+    });
+
+    function clear3D() {
+      while (activeGroup.children.length > 0) {
+        const obj = activeGroup.children.pop();
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      }
+      activeGroup.rotation.set(0, 0, 0);
+    }
+
+    function showPane(pane) {
+      threeWrap.style.display = pane === '3d' ? 'block' : 'none';
+      textWrap.style.display = pane === 'text' ? 'block' : 'none';
+      hexWrap.style.display = pane === 'hex' ? 'block' : 'none';
+      animOverlay.style.display = (pane === '3d' && !isMapActive && seqFrames.length > 0) ? 'flex' : 'none';
+      if (pane === '3d') {
+        camera.aspect = threeWrap.clientWidth / Math.max(1, threeWrap.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setSize(threeWrap.clientWidth, threeWrap.clientHeight);
+      }
+    }
+
+    function stopAnim() {
+      isPlaying = false;
+      if (animTimer) { clearInterval(animTimer); animTimer = null; }
+      playBtn.textContent = '▶️ Abspielen';
+      playBtn.classList.add('green');
+      playBtn.classList.remove('active');
+    }
+
+    function startAnim() {
+      if (isRingMode || seqFrames.length <= 1) return;
+      stopAnim();
+      isPlaying = true;
+      playBtn.textContent = '⏸️ Pause';
+      playBtn.classList.remove('green');
+      playBtn.classList.add('active');
+      animTimer = setInterval(() => {
+        seqIndex = (seqIndex + 1) % seqFrames.length;
+        showSingleFrame(seqIndex);
+      }, Math.round(1000 / fps));
+    }
+
+    function renderDots() {
+      frameDots.innerHTML = '';
+      seqFrames.forEach((f, idx) => {
+        const d = document.createElement('span');
+        d.className = 'dot' + (idx === seqIndex ? ' active' : '');
+        d.textContent = `#${f.id}`;
+        d.onclick = () => {
+          exitMapView();
+          isRingMode = false;
+          ringBtn.classList.remove('active');
+          stopAnim();
+          showSingleFrame(idx);
+        };
+        frameDots.appendChild(d);
+      });
+    }
+
+    function makeMeshFromCanvas(canvas, scale = 0.042, forceMesh = false) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const w = canvas.width * scale;
+      const h = canvas.height * scale;
+      let obj;
+      if (isBillboard && !isRingMode && !forceMesh) {
+        obj = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+        obj.scale.set(w, h, 1);
+      } else {
+        obj = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, alphaTest: 0.05 })
+        );
+      }
+      return { obj, w, h };
+    }
+
+    function showSingleFrame(idx) {
+      if (!seqFrames[idx]) return;
+      seqIndex = idx;
+      const f = seqFrames[idx];
+      lastCanvas = f.canvas;
+      clear3D();
+      const { obj, h } = makeMeshFromCanvas(f.canvas, 0.052);
+      obj.position.set(0, h / 2 + 0.05, 0);
+      activeGroup.add(obj);
+      const dots = frameDots.querySelectorAll('.dot');
+      dots.forEach((el, i) => el.classList.toggle('active', i === idx));
+    }
+
+    function showRing3D() {
+      if (seqFrames.length === 0) return;
+      stopAnim();
+      clear3D();
+      const count = seqFrames.length;
+      const radius = Math.max(1.8, Math.min(3.4, count * 0.34));
+      for (let i = 0; i < count; i++) {
+        const f = seqFrames[i];
+        const angle = (i / count) * Math.PI * 2;
+        const { obj, h } = makeMeshFromCanvas(f.canvas, 0.042);
+        obj.position.set(Math.sin(angle) * radius, h / 2 + 0.05, Math.cos(angle) * radius);
+        obj.rotation.y = angle;
+        activeGroup.add(obj);
+      }
+      lastCanvas = seqFrames[0].canvas;
+      camera.position.set(0, 3.2, radius * 3.1 + 1.8);
+      controls.target.set(0, 1.1, 0);
+      controls.update();
+    }
+
+    function refreshCurrent3DView() {
+      if (seqFrames.length === 0 || isMapActive) return;
+      if (isRingMode) {
+        showRing3D();
+      } else {
+        showSingleFrame(seqIndex);
+      }
+    }
+
+    function exportGLB() {
+      const exporter = new GLTFExporter();
+      let targetObj;
+      let filename;
+
+      if (isMapActive) {
+        targetObj = mapGroup;
+        filename = `nostale_map_${placedObjects.length}_obj.glb`;
+        statusEl.textContent = 'Exportiere Demo-Map als .GLB...';
+      } else {
+        if (seqFrames.length === 0) return;
+        statusEl.textContent = 'Exportiere .GLB...';
+        const exportGroup = new THREE.Group();
+        exportGroup.name = `NosTale_Monster_${selectedId}`;
+        if (isRingMode) {
+          const count = seqFrames.length;
+          const radius = Math.max(1.8, Math.min(3.4, count * 0.34));
+          for (let i = 0; i < count; i++) {
+            const f = seqFrames[i];
+            const angle = (i / count) * Math.PI * 2;
+            const { obj, h } = makeMeshFromCanvas(f.canvas, 0.042, true);
+            obj.name = `Frame_${f.id}`;
+            obj.position.set(Math.sin(angle) * radius, h / 2, Math.cos(angle) * radius);
+            obj.rotation.y = angle;
+            exportGroup.add(obj);
+          }
+          filename = `nostale_ring_${seqFrames[0].id}-${seqFrames[seqFrames.length - 1].id}.glb`;
+        } else {
+          const f = seqFrames[seqIndex] || seqFrames[0];
+          const { obj, h } = makeMeshFromCanvas(f.canvas, 0.052, true);
+          obj.name = `Frame_${f.id}`;
+          obj.position.set(0, h / 2, 0);
+          exportGroup.add(obj);
+          filename = `nostale_sprite_${f.id}.glb`;
+        }
+        targetObj = exportGroup;
+      }
+
+      exporter.parse(
+        targetObj,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = filename;
+          a.click();
+          statusEl.textContent = `✅ .GLB gespeichert (${(blob.size / 1024).toFixed(1)} KB)`;
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        },
+        (err) => {
+          statusEl.textContent = `❌ GLB-Fehler: ${err.message || err}`;
+        },
+        { binary: true }
+      );
+    }
+
+    async function parseArchive(file) {
+      const entries = new Map();
+      const headBuf = await file.slice(0, Math.min(file.size, 512 * 1024)).arrayBuffer();
+      const dv = new DataView(headBuf);
+      const sig = String.fromCharCode(...new Uint8Array(headBuf).slice(0, 10));
+      if (sig.startsWith('NT Data')) {
+        const count = dv.getUint32(16, true);
+        let pos = 21;
+        const temp = [];
+        for (let i = 0; i < count; i++) {
+          if (pos + 8 > headBuf.byteLength) break;
+          const id = dv.getUint32(pos, true);
+          const offset = dv.getUint32(pos + 4, true);
+          pos += 8;
+          if (offset < file.size) temp.push({ id, start: offset });
+        }
+        const sorted = [...temp].sort((a, b) => a.start - b.start);
+        for (let i = 0; i < sorted.length; i++) {
+          const cur = sorted[i];
+          const end = i + 1 < sorted.length ? sorted[i + 1].start : file.size;
+          entries.set(cur.id, { id: cur.id, start: cur.start, size: Math.max(0, end - cur.start) });
+        }
+      } else {
+        entries.set(0, { id: 0, start: 0, size: Math.min(file.size, 2 * 1024 * 1024) });
+      }
+      const sortedIds = Array.from(entries.keys()).sort((a, b) => a - b);
+      return { key: file.name.toLowerCase(), name: file.name, file, entries, sortedIds };
+    }
+
+    async function tryInflate(bytes) {
+      for (const fmt of ['deflate', 'deflate-raw']) {
+        try {
+          const ds = new DecompressionStream(fmt);
+          const w = ds.writable.getWriter();
+          w.write(bytes);
+          w.close();
+          return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function unpackEntry(arc, entry) {
+      const rawBuf = await arc.file.slice(entry.start, entry.start + entry.size).arrayBuffer();
+      const rawBytes = new Uint8Array(rawBuf);
+      const rawDv = new DataView(rawBuf);
+      let data = rawBytes;
+      let zlib = false;
+      if (rawBytes.length > 13) {
+        const uncomp = rawDv.getUint32(4, true);
+        const comp = rawDv.getUint32(8, true);
+        if (rawBytes[12] === 1 || comp < uncomp) {
+          const out = await tryInflate(rawBytes.slice(13));
+          if (out && out.length > 0) { data = out; zlib = true; }
+        } else {
+          data = rawBytes.slice(13);
+        }
+      }
+      return { data, rawBytes, zlib };
+    }
+
+    function decodeNosSprite(bytes) {
+      if (bytes.length < 15) return null;
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const w = dv.getUint16(1, true);
+      const h = dv.getUint16(3, true);
+      if (w >= 1 && h >= 1 && w <= 1024 && h <= 1024) {
+        const px = w * h;
+        if (bytes.length - 13 === px * 2) return { w, h, bpp: 16, off: 13 };
+        if (bytes.length - 13 === px * 4) return { w, h, bpp: 32, off: 13 };
+        const hdr = bytes[9];
+        if (hdr >= 10 && hdr < 64) {
+          if (bytes.length - hdr === px * 2) return { w, h, bpp: 16, off: hdr };
+          if (bytes.length - hdr === px * 4) return { w, h, bpp: 32, off: hdr };
+        }
+      }
+      return null;
+    }
+
+    function spriteToCanvas(bytes, spec) {
+      const c = document.createElement('canvas');
+      c.width = spec.w; c.height = spec.h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(spec.w, spec.h);
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let p = spec.off;
+      for (let i = 0; i < spec.w * spec.h; i++) {
+        const o = i * 4;
+        if (spec.bpp === 32) {
+          img.data[o] = bytes[p+2]; img.data[o+1] = bytes[p+1]; img.data[o+2] = bytes[p]; img.data[o+3] = bytes[p+3]; p += 4;
+        } else {
+          const v = dv.getUint16(p, true);
+          img.data[o] = ((v>>8)&0xF)*17; img.data[o+1] = ((v>>4)&0xF)*17; img.data[o+2] = (v&0xF)*17; img.data[o+3] = ((v>>12)&0xF)*17; p += 2;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return c;
+    }
+
+    function formatHex(bytes, max = 1024) {
+      let out = '';
+      for (let i = 0; i < Math.min(bytes.length, max); i += 16) {
+        const sl = bytes.slice(i, i + 16);
+        out += i.toString(16).padStart(6,'0').toUpperCase() + '  '
+          + Array.from(sl).map(b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ').padEnd(47,' ')
+          + '  ' + Array.from(sl).map(b => (b>=32&&b<=126)?String.fromCharCode(b):'.').join('') + '\n';
+      }
+      return out;
+    }
+
+    async function loadMonsterGroup(clickedId) {
+      const idx = activeArchive.sortedIds.indexOf(clickedId);
+      if (idx === -1) return [];
+      const found = [];
+      let start = idx;
+      for (let i = idx - 1; i >= Math.max(0, idx - 10); i--) {
+        const id = activeArchive.sortedIds[i];
+        const e = activeArchive.entries.get(id);
+        if (e.size > MAX_PREVIEW_BYTES) break;
+        const { data } = await unpackEntry(activeArchive, e);
+        if (!decodeNosSprite(data)) break;
+        start = i;
+      }
+      for (let i = start; i < Math.min(activeArchive.sortedIds.length, start + 16); i++) {
+        const id = activeArchive.sortedIds[i];
+        const e = activeArchive.entries.get(id);
+        if (e.size > MAX_PREVIEW_BYTES) break;
+        const { data } = await unpackEntry(activeArchive, e);
+        const sp = decodeNosSprite(data);
+        if (!sp) break;
+        found.push({ id, canvas: spriteToCanvas(data, sp), w: sp.w, h: sp.h });
+      }
+      return found;
+    }
+
+    async function loadEntry(id) {
+      if (!activeArchive || !activeArchive.entries.has(id)) return;
+      stopAnim();
+      selectedId = id;
+      document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', parseInt(c.dataset.id,10) === id));
+
+      const { data, rawBytes } = await unpackEntry(activeArchive, activeArchive.entries.get(id));
+      lastUnpacked = data;
+      binBtn.disabled = false;
+      pngBtn.disabled = true;
+      if (!isMapActive) glbBtn.disabled = true;
+      playBtn.disabled = true;
+
+      if (viewMode === 'hex') {
+        exitMapView();
+        seqFrames = []; showPane('hex'); hexWrap.textContent = formatHex(data, 1536);
+        statusEl.textContent = `${activeArchive.name} #${id} | raw=${rawBytes.length}B | unpacked=${data.length}B`;
+        return;
+      }
+      if (viewMode === 'text') {
+        exitMapView();
+        seqFrames = []; showPane('text'); textWrap.textContent = new TextDecoder('utf-8', { fatal: false }).decode(data.slice(0, 12000));
+        statusEl.textContent = `${activeArchive.name} #${id} | Modus: Text`;
+        return;
+      }
+
+      const sp = decodeNosSprite(data);
+      if (sp) {
+        if (isMapActive) {
+          lastCanvas = spriteToCanvas(data, sp);
+          pngBtn.disabled = false;
+          statusEl.textContent = `Eintrag #${id} gewählt – tippe auf „➕ Platzieren“ und dann auf die Map!`;
+          return;
+        }
+        statusEl.textContent = `Baue 3D-Ring für #${id}...`;
+        seqFrames = await loadMonsterGroup(id);
+        if (seqFrames.length === 0) {
+          seqFrames = [{ id, canvas: spriteToCanvas(data, sp), w: sp.w, h: sp.h }];
+        }
+        seqIndex = 0;
+        pngBtn.disabled = false;
+        glbBtn.disabled = false;
+        playBtn.disabled = seqFrames.length <= 1;
+        showPane('3d');
+        renderDots();
+        if (isRingMode) {
+          showRing3D();
+        } else {
+          showSingleFrame(0);
+          if (seqFrames.length > 1) startAnim();
+        }
+        const firstId = seqFrames[0].id;
+        const lastId = seqFrames[seqFrames.length - 1].id;
+        statusEl.textContent = `🧩 3D-Ring #${firstId}–#${lastId} (${seqFrames.length} Frames) – bereit für .GLB`;
+      } else {
+        seqFrames = [];
+        showPane('hex'); hexWrap.textContent = formatHex(data, 1024);
+        statusEl.textContent = `${activeArchive.name} #${id} | Kein Sprite-Header → HEX-Dump`;
+      }
+    }
+
+    async function appendNextBatch(batchSize = 150) {
+      if (!activeArchive || isLoadingBatch || renderedCount >= filteredIds.length) return;
+      isLoadingBatch = true;
+      const myToken = renderToken;
+      const slice = filteredIds.slice(renderedCount, renderedCount + batchSize);
+      renderedCount += slice.length;
+      loadAllBtn.disabled = renderedCount >= filteredIds.length;
+      countBadge.textContent = `${renderedCount}/${filteredIds.length}`;
+
+      const isImageArchive =
+        activeArchive.key.includes('nsmp') ||
+        activeArchive.key.includes('nsip') ||
+        activeArchive.key.includes('nstg') ||
+        activeArchive.key.includes('nstp');
+
+      for (const id of slice) {
+        if (myToken !== renderToken) { isLoadingBatch = false; return; }
+        const entry = activeArchive.entries.get(id);
+        const card = document.createElement('div');
+        card.className = 'card' + (selectedId === id ? ' active' : '');
+        card.dataset.id = id;
+        card.innerHTML = `<div class="noprev">...</div><div class="meta">#${id}<br>${(entry.size/1024).toFixed(1)}K</div>`;
+        card.onclick = () => { viewMode = 'auto'; loadEntry(id); };
+        gridEl.appendChild(card);
+
+        if (entry.size <= MAX_PREVIEW_BYTES && isImageArchive) {
+          try {
+            const { data } = await unpackEntry(activeArchive, entry);
+            const sp = decodeNosSprite(data);
+            if (myToken !== renderToken) { isLoadingBatch = false; return; }
+            if (sp) {
+              card.replaceChild(spriteToCanvas(data, sp), card.firstChild);
+            } else {
+              card.firstChild.textContent = 'BIN';
+            }
+          } catch (_) {
+            card.firstChild.textContent = 'ERR';
+          }
+        } else {
+          card.firstChild.textContent = activeArchive.key.includes('nslang') || activeArchive.key.includes('nscli') ? 'TXT' : 'DATA';
+        }
+      }
+      isLoadingBatch = false;
+    }
+
+    async function loadAllRemaining() {
+      if (!activeArchive) return;
+      const myToken = renderToken;
+      loadAllBtn.disabled = true;
+      loadAllBtn.textContent = 'Lädt...';
+      while (renderedCount < filteredIds.length && myToken === renderToken) {
+        await appendNextBatch(200);
+        await new Promise(r => setTimeout(r, 10));
+      }
+      loadAllBtn.textContent = '⚡ Alle laden';
+    }
+
+    gridEl.addEventListener('scroll', () => {
+      if (gridEl.scrollTop + gridEl.clientHeight >= gridEl.scrollHeight - 250) {
+        appendNextBatch(120);
+      }
+    });
+
+    function resetGallery(filter = '') {
+      renderToken++;
+      isLoadingBatch = false;
+      gridEl.innerHTML = '';
+      renderedCount = 0;
+      if (!activeArchive) return;
+      const q = filter.trim();
+      filteredIds = activeArchive.sortedIds.filter(id => !q || String(id).includes(q));
+      loadAllBtn.textContent = '⚡ Alle laden';
+      appendNextBatch(150);
+    }
+
+    function updateSlots() {
+      document.querySelectorAll('.slot').forEach(el => {
+        const key = el.dataset.key;
+        const arc = loadedMap.get(key);
+        el.classList.toggle('loaded', !!arc);
+        el.classList.toggle('active', activeArchive && activeArchive.key === key);
+        el.onclick = () => { if (arc) selectArchive(arc); };
+      });
+      fileBadge.textContent = `${loadedMap.size} / 8 geladen`;
+    }
+
+    function selectArchive(arc) {
+      stopAnim();
+      activeArchive = arc;
+      searchInput.disabled = false;
+      searchInput.value = '';
+      viewMode = 'auto';
+      updateSlots();
+      resetGallery('');
+      if (arc.sortedIds.length > 0) loadEntry(arc.sortedIds[0]);
+    }
+
+    async function handleFiles(fileList) {
+      const nosFiles = Array.from(fileList || []).filter(f => f.name.toLowerCase().endsWith('.nos'));
+      if (nosFiles.length === 0) {
+        statusEl.textContent = 'Keine .NOS-Dateien gefunden. Bitte markiere mindestens eine .NOS-Datei.';
+        return;
+      }
+      statusEl.textContent = `Lese Header von ${nosFiles.length} Datei(en)...`;
+      for (const f of nosFiles) {
+        const arc = await parseArchive(f);
+        loadedMap.set(arc.key, arc);
+      }
+      updateSlots();
+      const preferred = loadedMap.get('nsmpdata00.nos') || loadedMap.get('nsipdata.nos') || Array.from(loadedMap.values())[0];
+      if (preferred) selectArchive(preferred);
+    }
+
+    // Wichtig: File-Input nicht mit .value = '' vor dem Öffnen löschen, damit der Browser Mehrfachauswahl zuverlässig behält
+    pickFolderBtn.onclick = () => { folderInput.click(); };
+    pickBtn.onclick = () => { fileInput.click(); };
+    folderInput.onchange = (e) => handleFiles(e.target.files);
+    fileInput.onchange = (e) => handleFiles(e.target.files);
+    loadAllBtn.onclick = loadAllRemaining;
+    searchInput.oninput = () => resetGallery(searchInput.value);
+
+    ringBtn.onclick = () => {
+      exitMapView();
+      isRingMode = !isRingMode;
+      ringBtn.classList.toggle('active', isRingMode);
+      if (isRingMode) {
+        showRing3D();
+      } else {
+        showSingleFrame(seqIndex);
+        if (seqFrames.length > 1) startAnim();
+      }
+    };
+    playBtn.onclick = () => {
+      exitMapView();
+      if (isRingMode) {
+        isRingMode = false;
+        ringBtn.classList.remove('active');
+        showSingleFrame(seqIndex);
+        startAnim();
+      } else {
+        isPlaying ? stopAnim() : startAnim();
+      }
+    };
+    speedUpBtn.onclick = () => { fps = Math.min(18, fps + 2); speedLabel.textContent = `FPS: ${fps}`; if (isPlaying) startAnim(); };
+    speedDownBtn.onclick = () => { fps = Math.max(2, fps - 2); speedLabel.textContent = `FPS: ${fps}`; if (isPlaying) startAnim(); };
+    billboardBtn.onclick = () => {
+      isBillboard = !isBillboard;
+      billboardBtn.classList.toggle('active', isBillboard);
+      refreshCurrent3DView();
+    };
+    autoRotBtn.onclick = () => {
+      autoRotate = !autoRotate;
+      autoRotBtn.classList.toggle('active', autoRotate);
+    };
+    placeModeBtn.onclick = () => {
+      if (!isMapActive) buildOrResetDemoMap();
+      isPlaceMode = !isPlaceMode;
+      placeModeBtn.classList.toggle('active', isPlaceMode);
+      controls.enabled = !isPlaceMode;
+      statusEl.textContent = isPlaceMode
+        ? '➕ Platzieren aktiv: Tippe auf die grüne Map, um das gewählte Monster zu setzen!'
+        : '🔄 Kamera-Modus: Du kannst die Map jetzt wieder frei drehen.';
+    };
+    demoMapBtn.onclick = () => {
+      buildOrResetDemoMap();
+    };
+    clearMapBtn.onclick = () => {
+      exitMapView();
+      showPane('3d');
+      refreshCurrent3DView();
+      statusEl.textContent = 'Zurück im 3D-Ring Viewer.';
+    };
+    modeTextBtn.onclick = () => { viewMode = 'text'; if (selectedId!==null) loadEntry(selectedId); };
+    modeHexBtn.onclick  = () => { viewMode = 'hex';  if (selectedId!==null) loadEntry(selectedId); };
+
+    pngBtn.onclick = () => {
+      if (!lastCanvas) return;
+      const a = document.createElement('a');
+      a.href = lastCanvas.toDataURL('image/png');
+      a.download = `${activeArchive.name}_${selectedId}.png`;
+      a.click();
+    };
+    glbBtn.onclick = exportGLB;
+    binBtn.onclick = () => {
+      if (!lastUnpacked) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([lastUnpacked], { type: 'application/octet-stream' }));
+      a.download = `${activeArchive.name}_${selectedId}.bin`;
+      a.click();
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = threeWrap.clientWidth / Math.max(1, threeWrap.clientHeight);
+      camera.updateProjectionMatrix();
+      renderer.setSize(threeWrap.clientWidth, threeWrap.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (autoRotate && !isMapActive && activeGroup.children.length > 0) {
+        activeGroup.rotation.y += isRingMode ? 0.008 : 0.012;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
